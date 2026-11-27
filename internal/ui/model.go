@@ -1,9 +1,11 @@
 package ui
 
 import (
+	"cmp"
 	"log"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/charmbracelet/bubbles/list"
@@ -97,26 +99,34 @@ type model struct {
 }
 
 func priorityOrdering(t_a storage.Task, t_b storage.Task) int {
+	aNone, bNone := t_a.Subproject == "", t_b.Subproject == ""
+	if aNone != bNone {
+		if aNone {
+			return 1
+		}
+		return -1
+	}
+
+	subprojectA := strings.ToLower(t_a.Subproject)
+	subprojectB := strings.ToLower(t_b.Subproject)
+	if comp := strings.Compare(subprojectA, subprojectB); comp != 0 {
+		return comp
+	}
+
 	today := time.Now().Format("2006-01-02")
-	if (t_a.Due <= today) && (t_b.Due != today) {
-		return -1
-	} else if (t_a.Due != today) && (t_b.Due <= today) {
+	aDue := t_a.Due != "none" && t_a.Due <= today
+	bDue := t_b.Due != "none" && t_b.Due <= today
+	if aDue != bDue {
+		if aDue {
+			return -1
+		}
 		return 1
 	}
 
-	if t_a.Priority < t_b.Priority {
-		return -1
-	} else if t_a.Priority > t_b.Priority {
-		return 1
+	if comp := cmp.Compare(t_a.Priority, t_b.Priority); comp != 0 {
+		return comp
 	}
-
-	if t_a.ID < t_b.ID {
-		return -1
-	} else if t_a.ID > t_b.ID {
-		return 1
-	}
-
-	return 0
+	return cmp.Compare(t_a.ID, t_b.ID)
 }
 
 func formatTasks(tasks map[string]storage.Task) [4][]storage.Task {
