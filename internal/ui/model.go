@@ -262,9 +262,9 @@ func newCreateTaskForm() CreateTaskForm {
 		case 1:
 			t.Placeholder = "Short Description"
 		case 2:
-			t.Placeholder = "Due Date"
+			t.Placeholder = "Due Date (optional)"
 		case 3:
-			t.Placeholder = "Priority"
+			t.Placeholder = "Priority (optional)"
 		}
 		text_inputs[i] = t
 	}
