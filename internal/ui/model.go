@@ -74,23 +74,24 @@ type AddNoteForm struct {
 }
 
 type model struct {
-	handler        *storage.Handler
-	tasks          map[string]storage.Task
-	formattedTasks [4][]storage.Task
-	cursor         Cursor
-	notes          map[string]storage.Note
-	notesList      list.Model
-	prevMode       Mode
-	mode           Mode
-	showHelp       bool
-	commands       list.Model
-	projects       list.Model
-	termHeight     int
-	termWidth      int
-	activeProject  string
-	err            error
-	wp             string
-	lastKey        string
+	handler               *storage.Handler
+	tasks                 map[string]storage.Task
+	formattedTasks        [4][]storage.Task
+	cursor                Cursor
+	notes                 map[string]storage.Note
+	notesList             list.Model
+	prevMode              Mode
+	mode                  Mode
+	showHelp              bool
+	commands              list.Model
+	projects              list.Model
+	termHeight            int
+	termWidth             int
+	activeProject         string
+	err                   error
+	wp                    string
+	lastKey               string
+	highlightedSubproject string
 
 	createTaskForm    CreateTaskForm
 	createProjectForm CreateProjectForm
@@ -129,7 +130,7 @@ func priorityOrdering(t_a storage.Task, t_b storage.Task) int {
 	return cmp.Compare(t_a.ID, t_b.ID)
 }
 
-func formatTasks(tasks map[string]storage.Task) [4][]storage.Task {
+func formatTasks(tasks map[string]storage.Task, highlightedSubproject string) [4][]storage.Task {
 	fTasks := [4][]storage.Task{{}, {}, {}, {}}
 
 	todoTasks := []storage.Task{}
@@ -154,6 +155,23 @@ func formatTasks(tasks map[string]storage.Task) [4][]storage.Task {
 	slices.SortFunc(ipTasks, priorityOrdering)
 	slices.SortFunc(irTasks, priorityOrdering)
 	slices.SortFunc(doneTasks, priorityOrdering)
+
+	if highlightedSubproject != "" {
+		highlightFirst := func(a, b storage.Task) int {
+			aHi := strings.EqualFold(a.Subproject, highlightedSubproject)
+			bHi := strings.EqualFold(b.Subproject, highlightedSubproject)
+			if aHi && !bHi {
+				return -1
+			} else if !aHi && bHi {
+				return 1
+			}
+			return 0
+		}
+		slices.SortStableFunc(todoTasks, highlightFirst)
+		slices.SortStableFunc(ipTasks, highlightFirst)
+		slices.SortStableFunc(irTasks, highlightFirst)
+		slices.SortStableFunc(doneTasks, highlightFirst)
+	}
 
 	fTasks[0] = todoTasks
 	fTasks[1] = ipTasks
@@ -329,6 +347,11 @@ func NewModel() model {
 		log.Fatal("Unable to load initial notes:", err)
 	}
 
+	settings, err := h.LoadSettings(currentProject)
+	if err != nil {
+		log.Printf("Warning: Unable to load settings: %v", err)
+	}
+
 	commands := newCommandsListModel()
 	projects, err := newProjectListModel(h)
 	if err != nil {
@@ -338,19 +361,20 @@ func NewModel() model {
 	}
 
 	return model{
-		handler:           h,
-		tasks:             structuredTasks,
-		formattedTasks:    formatTasks(structuredTasks),
-		notes:             notes,
-		notesList:         createNotesListModel(notes),
-		createTaskForm:    newCreateTaskForm(),
-		createProjectForm: newCreateProjectForm(),
-		addBragForm:       newAddBragForm(),
-		addNoteForm:       newAddNoteForm(),
-		mode:              NormalMode,
-		showHelp:          false,
-		commands:          commands,
-		activeProject:     currentProject,
-		projects:          projects,
+		handler:               h,
+		tasks:                 structuredTasks,
+		formattedTasks:        formatTasks(structuredTasks, settings.HighlightedSubproject),
+		highlightedSubproject: settings.HighlightedSubproject,
+		notes:                 notes,
+		notesList:             createNotesListModel(notes),
+		createTaskForm:        newCreateTaskForm(),
+		createProjectForm:     newCreateProjectForm(),
+		addBragForm:           newAddBragForm(),
+		addNoteForm:           newAddNoteForm(),
+		mode:                  NormalMode,
+		showHelp:              false,
+		commands:              commands,
+		activeProject:         currentProject,
+		projects:              projects,
 	}
 }

@@ -34,7 +34,7 @@ func (m model) writeToPlanFile(tasks map[string]storage.Task) error {
 	return err
 }
 
-func (m *model) executeCommand(command string) {
+func (m *model) executeCommand(command string) tea.Cmd {
 	switch strings.ToLower(command) {
 	case "clear":
 		newTasks := make(map[string]storage.Task)
@@ -70,13 +70,12 @@ func (m *model) executeCommand(command string) {
 		m.mode = AddBragMode
 	case "new note":
 		m.mode = AddNoteMode
-		m.addNoteForm.inputs.ta[0].SetWidth(m.termWidth / 2)
-		m.addNoteForm.inputs.ta[0].SetHeight(m.termHeight / 2)
-		m.addNoteForm.inputs.focusInput(0)
+		return openNoteEditor("")
 	case "view notes":
 		m.notesList.SetSize(m.termWidth-2, m.termHeight-2)
 		m.mode = NotesViewMode
 	}
+	return nil
 }
 
 func (m model) commandModeView() string {
@@ -97,8 +96,7 @@ func (m model) handleCommandModeUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "enter":
 			if m.commands.FilterState() != list.Filtering {
 				command := m.commands.SelectedItem().(item).Title()
-				m.executeCommand(command)
-				return m, nil
+				return m, m.executeCommand(command)
 			}
 		}
 	case tea.WindowSizeMsg:

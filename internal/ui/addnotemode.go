@@ -1,72 +1,105 @@
 package ui
 
 import (
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/tomcotter7/termflow/internal/storage"
 )
 
-func (m model) addNoteModeView() string {
-	content := m.addNoteForm.inputs.buildFormView()
-	return m.centeredView(content)
+type editorClosedMsg struct {
+	content string
+	err     error
+}
+
+func editorFailed(err error) tea.Cmd {
+	return func() tea.Msg { return editorClosedMsg{err: err} }
+}
+
+func openNoteEditor(previousNote string) tea.Cmd {
+	f, err := os.CreateTemp("", "termflow-note-*.md")
+	if err != nil {
+		return editorFailed(err)
+	}
+	_, err = f.WriteString(previousNote)
+	f.Close()
+	if err != nil {
+		os.Remove(f.Name())
+		return editorFailed(err)
+	}
+
+	editor := os.Getenv("EDITOR")
+	if editor == "" {
+		editor = "nvim"
+	}
+	return tea.ExecProcess(exec.Command(editor, f.Name()), func(err error) tea.Msg {
+		defer os.Remove(f.Name())
+		if err != nil {
+			return editorClosedMsg{err: err, content: ""}
+		}
+		content, err := os.ReadFile(f.Name())
+		if err != nil {
+			return editorClosedMsg{err: err, content: ""}
+		}
+		return editorClosedMsg{err: nil, content: strings.Trim(string(content), " ")}
+	})
+}
+
+func (m *model) saveNote(note string) {
+	id := m.addNoteForm.prevID
+	var created string
+
+	if id != "" {
+		created = m.notes[id].Created
+	} else {
+		var err error
+		id, err = randomId()
+		if err != nil {
+			m.err = err
+			m.mode = ErrorMode
+			return
+		}
+		created = time.Now().Format("2006-01-02")
+	}
+	newNote := storage.Note{
+		ID:      id,
+		Created: created,
+		Content: note,
+	}
+	m.notes[id] = newNote
+	m.notesList = createNotesListModel(m.notes)
+	m.handler.SaveNotes(m.activeProject+"_notes.json", m.notes)
+	m.mode = NormalMode
+	m.addNoteForm.inputs.reset()
+	m.addNoteForm.prevID = ""
+	return
 }
 
 func (m model) handleAddNoteModeUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
-	case tea.WindowSizeMsg:
-		m.termWidth = msg.Width
-		m.termHeight = msg.Height
-
-		m.addNoteForm.inputs.ta[0].SetWidth(m.termWidth / 2)
-		m.addNoteForm.inputs.ta[0].SetHeight(m.termHeight / 2)
-
+	case editorClosedMsg:
+		if msg.err != nil {
+			m.err = fmt.Errorf("editor: %w", msg.err)
+			m.mode = ErrorMode
+			return m, nil
+		}
+		// An empty file means the user cancelled (e.g. :q! on a new note): save nothing.
+		if strings.TrimSpace(msg.content) == "" {
+			m.mode = NormalMode
+			m.addNoteForm.prevID = ""
+			return m, nil
+		}
+		m.saveNote(msg.content)
+		return m, nil
 	case tea.KeyMsg:
-		switch msg.String() {
-		case "enter":
-			if m.addNoteForm.inputs.onSubmitButton() {
-
-				id := m.addNoteForm.prevID
-				var created string
-
-				if id != "" {
-					created = m.notes[id].Created
-				} else {
-					var err error
-					id, err = randomId()
-					if err != nil {
-						m.err = err
-						m.mode = ErrorMode
-						return m, nil
-					}
-					created = time.Now().Format("2006-01-02")
-				}
-
-				newNote := storage.Note{
-					ID:      id,
-					Created: created,
-					Content: m.addNoteForm.inputs.ta[0].Value(),
-				}
-				m.notes[id] = newNote
-				m.notesList = createNotesListModel(m.notes)
-				m.handler.SaveNotes(m.activeProject+"_notes.json", m.notes)
-				m.mode = NormalMode
-				m.addNoteForm.inputs.reset()
-				m.addNoteForm.prevID = ""
-				return m, nil
-			}
-		case "esc":
-			m.mode = CommandMode
-			return m, nil
-		case "tab":
-			m.addNoteForm.inputs.increaseFocusedIndex()
-			return m, nil
-		case "shift+tab":
-			m.addNoteForm.inputs.decreaseFocusedIndex()
-			return m, nil
+		if msg.String() == "esc" {
+			m.mode = NormalMode
 		}
 	}
 
-	cmd := m.addNoteForm.inputs.updateInputs(msg)
-	return m, cmd
+	return m, nil
 }

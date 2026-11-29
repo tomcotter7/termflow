@@ -145,6 +145,33 @@ func (h *Handler) SaveNotes(file string, notes map[string]Note) error {
 	return saveJSON[Note](h, file, notes)
 }
 
+const settingsSuffix = "_settings"
+
+type Settings struct {
+	HighlightedSubproject string `json:"highlightedSubproject,omitempty"`
+}
+
+func (h *Handler) LoadSettings(project string) (Settings, error) {
+	var s Settings
+	data, err := os.ReadFile(h.GetPath(project + settingsSuffix))
+	if os.IsNotExist(err) || (err == nil && len(data) == 0) {
+		return s, nil
+	}
+	if err != nil {
+		return s, err
+	}
+	err = json.Unmarshal(data, &s)
+	return s, err
+}
+
+func (h *Handler) SaveSettings(project string, s Settings) error {
+	data, err := json.MarshalIndent(s, "", "    ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(h.GetPath(project+settingsSuffix), data, 0o644)
+}
+
 func (h *Handler) SavePlanFile(file string, content string) error {
 	path := filepath.Join(h.dataFolder, planDir, file)
 	return os.WriteFile(path, []byte(content), 0o644)
@@ -177,7 +204,7 @@ func (h *Handler) ListAllProjects() ([]string, error) {
 
 	var filenames []string
 	for _, file := range files {
-		if strings.HasSuffix(file.Name(), fileExt) && strings.Contains(file.Name(), "_notes") == false {
+		if strings.HasSuffix(file.Name(), fileExt) && strings.Contains(file.Name(), "_notes") == false && !strings.Contains(file.Name(), settingsSuffix) {
 			filenames = append(filenames, strings.TrimSuffix(file.Name(), fileExt))
 		}
 	}

@@ -37,7 +37,8 @@ func (m model) handleNewProjectModeUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 				m.tasks = sts
-				m.formattedTasks = formatTasks(m.tasks)
+				m.highlightedSubproject = ""
+				m.formattedTasks = formatTasks(m.tasks, m.highlightedSubproject)
 				m.projects, err = newProjectListModel(m.handler)
 				if err != nil {
 					m.err = err

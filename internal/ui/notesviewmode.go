@@ -37,12 +37,8 @@ func (m model) handleNotesViewModeUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 			desc := selected.desc
 
 			m.addNoteForm.inputs.ta[0].SetValue(desc)
-			m.mode = AddNoteMode
-			m.addNoteForm.inputs.ta[0].SetWidth(m.termWidth / 2)
-			m.addNoteForm.inputs.ta[0].SetHeight(m.termHeight / 2)
-			m.addNoteForm.inputs.focusInput(0)
 			m.addNoteForm.prevID = selected.id
-			return m, nil
+			return m, openNoteEditor(desc)
 
 		case "enter":
 			if m.commands.FilterState() != list.Filtering {

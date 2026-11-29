@@ -11,6 +11,7 @@
 *Which of these is the best?* I would be worried about making super small tasks just to hit the counter/sumarry
 
 11. **Frictionless Capture** - Biggest real blocker: the add form has 6 fields, so adding a task *feels* like paperwork and tasks don't get entered.
+12. **Mode Stack** - Keep a stack of previous modes so `Esc` always goes back to the mode you came from. Today `model.prevMode` holds only one mode, and some modes hard-code their exit (e.g. `Esc` in the add-note form always goes to `CommandMode`, even when opened with `n` from the board).
 
 8. **Weekly Summary** - Optional: "You completed 12 tasks this week" on Monday
 9. **Streak Counter** - Days in a row with at least one completed task

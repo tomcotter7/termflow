@@ -110,8 +110,6 @@ func (m model) View() string {
 		return m.addBragModeView()
 	case NotesViewMode:
 		return m.notesViewModeView()
-	case AddNoteMode:
-		return m.addNoteModeView()
 	}
 
 	return "Something has gone wrong!\n\nReport at bug at https://github.com/tomcotter7/termflow/issues\n\n Press (q) to go back."

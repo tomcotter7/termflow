@@ -30,7 +30,14 @@ func (m model) handleSwitchProjectModeUpdates(msg tea.Msg) (tea.Model, tea.Cmd) 
 				return m, nil
 			}
 			m.tasks = sts
-			m.formattedTasks = formatTasks(m.tasks)
+			settings, err := m.handler.LoadSettings(m.activeProject)
+			if err != nil {
+				m.err = err
+				m.mode = ErrorMode
+				return m, nil
+			}
+			m.highlightedSubproject = settings.HighlightedSubproject
+			m.formattedTasks = formatTasks(m.tasks, m.highlightedSubproject)
 			m.mode = NormalMode
 			m.cursor.row = 0
 			m.cursor.col = 0

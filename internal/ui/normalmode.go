@@ -73,7 +73,7 @@ func (m *model) saveAndUpdateTasks(tasks ...storage.Task) {
 	for _, t := range tasks {
 		m.tasks[t.ID] = t
 	}
-	m.formattedTasks = formatTasks(m.tasks)
+	m.formattedTasks = formatTasks(m.tasks, m.highlightedSubproject)
 	filename := m.activeProject + ".json"
 	m.handler.SaveTasks(filename, m.tasks)
 }
@@ -186,9 +186,23 @@ func (m model) handleNormalModelUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		case "n":
 			m.mode = AddNoteMode
-			m.addNoteForm.inputs.ta[0].SetWidth(m.termWidth / 2)
-			m.addNoteForm.inputs.ta[0].SetHeight(m.termHeight / 2)
-			m.addNoteForm.inputs.focusInput(0)
+			return m, openNoteEditor("")
+		case "^":
+			if task, exists := m.selectedTask(); exists {
+				subproject := task.Subproject
+				if subproject == "" {
+					return m, nil
+				}
+				m.highlightedSubproject = subproject
+				if err := m.handler.SaveSettings(m.activeProject, storage.Settings{HighlightedSubproject: subproject}); err != nil {
+					m.err = err
+					m.mode = ErrorMode
+					return m, nil
+				}
+				m.formattedTasks = formatTasks(m.tasks, m.highlightedSubproject)
+				m.cursor.row = 0
+			}
+			return m, nil
 		case "?":
 			m.showHelp = !m.showHelp
 		case ":":
