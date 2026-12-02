@@ -72,7 +72,8 @@ func (m *model) executeCommand(command string) tea.Cmd {
 		m.mode = AddNoteMode
 		return openNoteEditor("")
 	case "view notes":
-		m.notesList.SetSize(m.termWidth-2, m.termHeight-2)
+		m.resizeNotesView()
+		m.syncNotePreview()
 		m.mode = NotesViewMode
 	}
 	return nil

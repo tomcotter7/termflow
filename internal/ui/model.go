@@ -80,6 +80,7 @@ type model struct {
 	cursor                Cursor
 	notes                 map[string]storage.Note
 	notesList             list.Model
+	notesPreview          viewport.Model
 	prevMode              Mode
 	mode                  Mode
 	showHelp              bool
@@ -201,7 +202,6 @@ func createNotesListModel(notes map[string]storage.Note) list.Model {
 	slices.SortFunc(notesItems, notesSortFunc)
 
 	delegate := list.NewDefaultDelegate()
-	delegate.SetHeight(16)
 	delegate.Styles.NormalTitle = delegate.Styles.NormalTitle.Foreground(lipgloss.Color("#555555"))
 
 	notesList := list.New(notesItems, delegate, 0, 0)
@@ -367,6 +367,7 @@ func NewModel() model {
 		highlightedSubproject: settings.HighlightedSubproject,
 		notes:                 notes,
 		notesList:             createNotesListModel(notes),
+		notesPreview:          viewport.New(0, 0),
 		createTaskForm:        newCreateTaskForm(),
 		createProjectForm:     newCreateProjectForm(),
 		addBragForm:           newAddBragForm(),

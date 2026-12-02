@@ -3,10 +3,44 @@ package ui
 import (
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
+var notesPreviewStyle = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("63")).Margin(1, 1)
+
 func (m model) notesViewModeView() string {
-	return listContainerStyle.Render(m.notesList.View())
+	list := listContainerStyle.Render(m.notesList.View())
+	preview := notesPreviewStyle.Render(m.notesPreview.View())
+	return lipgloss.JoinHorizontal(lipgloss.Top, list, preview)
+}
+
+func (m *model) resizeNotesView() {
+	half := m.termWidth / 2
+	lh, lv := listContainerStyle.GetFrameSize()
+	m.notesList.SetSize(half-lh, m.termHeight-lv)
+	ph, pv := notesPreviewStyle.GetFrameSize()
+	m.notesPreview.Width = half - ph
+	m.notesPreview.Height = m.termHeight - pv
+}
+
+func (m *model) syncNotePreview() {
+	selectedNote := m.notesList.SelectedItem()
+	if selectedNote == nil {
+		asciiCharacter := `
+           z
+         z
+   /\_/\
+  ( -.- )
+  (> ♡ <)~
+
+no notes, just naps`
+		cat := lipgloss.NewStyle().Foreground(lipgloss.Color("#FF87D7")).Render(asciiCharacter)
+		m.notesPreview.SetContent(lipgloss.Place(m.notesPreview.Width, m.notesPreview.Height, lipgloss.Center, lipgloss.Center, cat))
+		return
+	}
+	text := selectedNote.(item).desc
+	text = lipgloss.NewStyle().Width(m.notesPreview.Width).Render(text)
+	m.notesPreview.SetContent(text)
 }
 
 func (m model) handleNotesViewModeUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -14,35 +48,59 @@ func (m model) handleNotesViewModeUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.termWidth = msg.Width
 		m.termHeight = msg.Height
-		m.notesList.SetSize(m.termWidth, m.termHeight)
+		m.resizeNotesView()
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "ctrl+c":
 			return m, tea.Quit
 		case "q", "esc":
-			if m.commands.FilterState() != list.Filtering {
+			state := m.notesList.FilterState()
+			// esc on an applied filter clears it: let the list have the key.
+			if state == list.Unfiltered || (state == list.FilterApplied && msg.String() == "q") {
 				m.mode = CommandMode
 				return m, nil
 			}
 		case "d":
-			selected := m.notesList.SelectedItem().(item)
-			id := selected.id
-			delete(m.notes, id)
+			state := m.notesList.FilterState()
+			if state == list.Filtering {
+				break
+			}
+			selected, ok := m.notesList.SelectedItem().(item)
+			if !ok {
+				return m, nil
+			}
+			index := m.notesList.Index()
+			delete(m.notes, selected.id)
 			m.notesList = createNotesListModel(m.notes)
-			m.notesList.SetSize(m.termWidth, m.termHeight)
+			m.resizeNotesView()
 			m.handler.SaveNotes(m.activeProject+"_notes.json", m.notes)
+
+			if state == list.Unfiltered {
+				m.notesList.Select(max(0, min(index, len(m.notesList.Items())-1)))
+			}
+			m.syncNotePreview()
 			return m, nil
 		case "e":
-			selected := m.notesList.SelectedItem().(item)
+			if m.notesList.FilterState() == list.Filtering {
+				break
+			}
+			selected, ok := m.notesList.SelectedItem().(item)
+			if !ok {
+				return m, nil
+			}
 			desc := selected.desc
 
 			m.addNoteForm.inputs.ta[0].SetValue(desc)
 			m.addNoteForm.prevID = selected.id
+			m.mode = AddNoteMode // so handleAddNoteModeUpdate gets the editorClosedMsg
 			return m, openNoteEditor(desc)
 
 		case "enter":
-			if m.commands.FilterState() != list.Filtering {
-				selected := m.notesList.SelectedItem().(item)
+			if m.notesList.FilterState() != list.Filtering {
+				selected, ok := m.notesList.SelectedItem().(item)
+				if !ok {
+					return m, nil
+				}
 				desc := selected.desc
 				m.prevMode = NotesViewMode
 				m.mode = EditMode
@@ -64,5 +122,6 @@ func (m model) handleNotesViewModeUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	var cmd tea.Cmd
 	m.notesList, cmd = m.notesList.Update(msg)
+	m.syncNotePreview()
 	return m, cmd
 }
