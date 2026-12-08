@@ -185,6 +185,7 @@ func (m model) handleNormalModelUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.saveAndUpdateTasks(task)
 			}
 		case "n":
+			m.prevMode = NormalMode
 			m.mode = AddNoteMode
 			return m, openNoteEditor("")
 		case "^":
@@ -192,6 +193,9 @@ func (m model) handleNormalModelUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 				subproject := task.Subproject
 				if subproject == "" {
 					return m, nil
+				}
+				if subproject == m.highlightedSubproject {
+					subproject = ""
 				}
 				m.highlightedSubproject = subproject
 				if err := m.handler.SaveSettings(m.activeProject, storage.Settings{HighlightedSubproject: subproject}); err != nil {

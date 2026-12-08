@@ -36,6 +36,14 @@ func (m model) handleSwitchProjectModeUpdates(msg tea.Msg) (tea.Model, tea.Cmd) 
 				m.mode = ErrorMode
 				return m, nil
 			}
+			notes, err := m.handler.LoadNotes(m.activeProject + "_notes.json")
+			if err != nil {
+				m.err = err
+				m.mode = ErrorMode
+				return m, nil
+			}
+			m.notes = notes
+			m.notesList = createNotesListModel(m.notes)
 			m.highlightedSubproject = settings.HighlightedSubproject
 			m.formattedTasks = formatTasks(m.tasks, m.highlightedSubproject)
 			m.mode = NormalMode

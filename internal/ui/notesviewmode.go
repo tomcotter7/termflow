@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"maps"
+
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -70,10 +72,16 @@ func (m model) handleNotesViewModeUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			index := m.notesList.Index()
-			delete(m.notes, selected.id)
+			remaining := maps.Clone(m.notes)
+			delete(remaining, selected.id)
+			if err := m.handler.SaveNotes(m.activeProject+"_notes.json", remaining); err != nil {
+				m.err = err
+				m.mode = ErrorMode
+				return m, nil
+			}
+			m.notes = remaining
 			m.notesList = createNotesListModel(m.notes)
 			m.resizeNotesView()
-			m.handler.SaveNotes(m.activeProject+"_notes.json", m.notes)
 
 			if state == list.Unfiltered {
 				m.notesList.Select(max(0, min(index, len(m.notesList.Items())-1)))
@@ -92,6 +100,7 @@ func (m model) handleNotesViewModeUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 			m.addNoteForm.inputs.ta[0].SetValue(desc)
 			m.addNoteForm.prevID = selected.id
+			m.prevMode = NotesViewMode
 			m.mode = AddNoteMode // so handleAddNoteModeUpdate gets the editorClosedMsg
 			return m, openNoteEditor(desc)
 

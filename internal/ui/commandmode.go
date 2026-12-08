@@ -69,6 +69,7 @@ func (m *model) executeCommand(command string) tea.Cmd {
 		m.addBragForm.inputs.focusInput(0)
 		m.mode = AddBragMode
 	case "new note":
+		m.prevMode = NormalMode
 		m.mode = AddNoteMode
 		return openNoteEditor("")
 	case "view notes":

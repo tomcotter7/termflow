@@ -45,6 +45,13 @@ func (m model) handleNewProjectModeUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.mode = ErrorMode
 					return m, nil
 				}
+				m.notes, err = m.handler.LoadNotes(m.activeProject + "_notes.json")
+				if err != nil {
+					m.err = err
+					m.mode = ErrorMode
+					return m, nil
+				}
+				m.notesList = createNotesListModel(m.notes)
 				return m, nil
 			}
 			if s == "up" || s == "shift+tab" {

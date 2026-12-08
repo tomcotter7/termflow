@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"strings"
@@ -45,7 +46,7 @@ func openNoteEditor(previousNote string) tea.Cmd {
 		if err != nil {
 			return editorClosedMsg{err: err, content: ""}
 		}
-		return editorClosedMsg{err: nil, content: strings.Trim(string(content), " ")}
+		return editorClosedMsg{err: nil, content: strings.TrimSpace(string(content))}
 	})
 }
 
@@ -57,7 +58,7 @@ func (m *model) saveNote(note string) {
 		created = m.notes[id].Created
 	} else {
 		var err error
-		id, err = randomId()
+		id, err = storage.RandomID()
 		if err != nil {
 			m.err = err
 			m.mode = ErrorMode
@@ -70,10 +71,18 @@ func (m *model) saveNote(note string) {
 		Created: created,
 		Content: note,
 	}
-	m.notes[id] = newNote
+	updated := maps.Clone(m.notes)
+	updated[id] = newNote
+	if err := m.handler.SaveNotes(m.activeProject+"_notes.json", updated); err != nil {
+		m.err = err
+		m.mode = ErrorMode
+		return
+	}
+	m.notes = updated
 	m.notesList = createNotesListModel(m.notes)
-	m.handler.SaveNotes(m.activeProject+"_notes.json", m.notes)
-	m.mode = NormalMode
+	m.resizeNotesView()
+	m.syncNotePreview()
+	m.mode = m.prevMode
 	m.addNoteForm.inputs.reset()
 	m.addNoteForm.prevID = ""
 	return
@@ -89,7 +98,7 @@ func (m model) handleAddNoteModeUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		// An empty file means the user cancelled (e.g. :q! on a new note): save nothing.
 		if strings.TrimSpace(msg.content) == "" {
-			m.mode = NormalMode
+			m.mode = m.prevMode
 			m.addNoteForm.prevID = ""
 			return m, nil
 		}
@@ -97,7 +106,7 @@ func (m model) handleAddNoteModeUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case tea.KeyMsg:
 		if msg.String() == "esc" {
-			m.mode = NormalMode
+			m.mode = m.prevMode
 		}
 	}
 
