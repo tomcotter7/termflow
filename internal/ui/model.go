@@ -206,6 +206,7 @@ func createNotesListModel(notes map[string]storage.Note) list.Model {
 
 	notesList := list.New(notesItems, delegate, 0, 0)
 	notesList.Title = "Notes"
+	notesList.SetShowStatusBar(len(notesItems) > 0)
 	return notesList
 }
 
